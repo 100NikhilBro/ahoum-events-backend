@@ -1,0 +1,34 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: smoke
+      POSTGRES_PASSWORD: smoke-only
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "smoke"]
+      interval: 2s
+      retries: 30
+  api:
+    build: .
+    environment:
+      PORT: "10001"
+      DATABASE_URL: postgresql://smoke:smoke-only@db/smoke
+      ALLOWED_HOSTS: localhost
+      SECRET_KEY: test-only-ephemeral-django-key-for-standalone-container-smoke-test
+      CRON_SECRET: test-only-ephemeral-scheduler-credential
+      EMAIL_PROVIDER: brevo
+      DEFAULT_FROM_EMAIL: qa@example.test
+      BREVO_API_KEY: dummy
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:10001/health',timeout=3)",
+        ]
+      interval: 3s
+      retries: 20

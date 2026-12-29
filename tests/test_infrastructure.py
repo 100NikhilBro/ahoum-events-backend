@@ -162,7 +162,12 @@ def test_production_settings(hosts):
         os.environ,
         ALLOWED_HOSTS=hosts,
         SECRET_KEY="x" * 55,
-        DB_PASSWORD="test-credential",
+        DATABASE_URL="postgresql://qa:dummy@db/qa",
+        EMAIL_PROVIDER="brevo",
+        BREVO_API_KEY="dummy",
+        DEFAULT_FROM_EMAIL="qa@example.test",
+        CRON_SECRET="y" * 48,
+        RENDER_EXTERNAL_HOSTNAME="",
     )
     result = subprocess.run(
         [

@@ -1,0 +1,30 @@
+set -eu
+stack() {
+    docker compose -p ahoumrenderqa -f compose.render-test.yaml "$@"
+}
+trap 'stack down -v' EXIT
+stack up -d --build --wait --wait-timeout 180 || { stack logs api; exit 1; }
+stack exec -T api python - <<'PY'
+import json, os
+from http.client import HTTPConnection
+
+def check(path, method="GET", token="", expected=200):
+    conn = HTTPConnection("localhost", 10001, timeout=8)
+    conn.request(method, path, headers={"X-Forwarded-Proto":"https","Authorization":token})
+    response = conn.getresponse()
+    assert response.status == expected, (path, response.status)
+    print(path, response.status)
+    return response.read()
+
+assert os.getuid() != 0
+assert json.loads(check("/health")) == {"status":"ok"}
+check("/docs")
+check("/auth/me", expected=401)
+path="/internal/notifications/dispatch"
+check(path,"POST",expected=403)
+probe=HTTPConnection("localhost",10001,timeout=8)
+probe.request("POST",path,headers={"X-Forwarded-Proto":"https","Authorization":"Bearer "+os.environ["CRON_SECRET"],"X-Dispatch-Check":"1"})
+assert json.loads(probe.getresponse().read())=={"ready":True}
+probe.close()
+assert json.loads(check(path,"POST","Bearer "+os.environ["CRON_SECRET"]))["processed"] == {"follow_up":0,"reminder":0}
+PY

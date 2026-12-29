@@ -9,7 +9,7 @@ Run `docker compose exec web sh scripts/check` for dependency consistency, Djang
 For an isolated rebuild, use a new Compose project with the QA override. This stack publishes no ports and uses the image contents instead of workspace mounts. Run from the repository root.
 
 ```sh
-docker build --no-cache -t ahoum-qa10:local .
+docker build --no-cache --target development -t ahoum-qa10:local .
 docker compose -p ahoumqa10 -f compose.yaml -f compose.qa.yaml up -d --no-build --wait --wait-timeout 240
 docker compose -p ahoumqa10 -f compose.yaml -f compose.qa.yaml exec -T web sh scripts/check
 docker compose -p ahoumqa10 -f compose.yaml -f compose.qa.yaml down -v

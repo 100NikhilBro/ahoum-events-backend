@@ -16,7 +16,7 @@ DATABASES = {
         "NAME": "events",
         "USER": "events",
         "HOST": "db",
-        "PASSWORD": os.environ["DB_PASSWORD"],
+        "PASSWORD": os.getenv("DB_PASSWORD", ""),
         "OPTIONS": {"connect_timeout": 2},
     }
 }

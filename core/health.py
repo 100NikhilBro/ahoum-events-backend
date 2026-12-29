@@ -7,7 +7,11 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-broker = Redis.from_url(settings.REDIS_URL, socket_connect_timeout=1, socket_timeout=1)
+broker = (
+    Redis.from_url(settings.REDIS_URL, socket_connect_timeout=1, socket_timeout=1)
+    if settings.REDIS_URL
+    else None
+)
 
 
 class HealthView(APIView):
@@ -34,7 +38,8 @@ class HealthView(APIView):
         try:
             with connection.cursor() as cursor:
                 cursor.execute("SELECT 1")
-            broker.ping()
+            if broker is not None:
+                broker.ping()
         except (DatabaseError, RedisError):
             return Response(
                 {"detail": "Service unavailable", "code": "unavailable"}, status=503

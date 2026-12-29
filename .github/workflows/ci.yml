@@ -1,13 +1,60 @@
 name: Checks
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy the tested main commit to Render
+        type: boolean
+        required: true
+        default: false
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker compose up -d --build --wait
+      - run: docker compose up -d --build --wait --wait-timeout 240
       - run: docker compose exec -T web sh scripts/check
+      - name: Run Postman against the disposable CI stack
+        run: docker compose exec -T web npx --yes newman@6 run docs/postman/Ahoum.postman_collection.json -e docs/postman/Local.postman_environment.json --env-var mailpit=http://mailpit:8025 --bail failure
+      - name: Test production startup and proxy handling
+        run: sh scripts/render-smoke
       - if: failure()
         run: docker compose logs
       - if: always()
         run: docker compose down
+  deploy:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main' && needs.test.result == 'success'
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency: render-production
+    timeout-minutes: 20
+    steps:
+      - name: Deploy only the tested SHA and wait for Render
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          test -n "$RENDER_API_KEY"
+          [[ "$SERVICE_ID" =~ ^srv-[A-Za-z0-9-]+$ ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          url="https://api.render.com/v1/services/$SERVICE_ID/deploys"
+          auth="Authorization: Bearer $RENDER_API_KEY"
+          id=$(curl --fail --silent --show-error -H "$auth" --json "{\"commitId\":\"$GITHUB_SHA\"}" "$url" | jq -er .id)
+          for attempt in {1..90}; do
+            result=$(curl --fail --silent --show-error -H "$auth" "$url/$id")
+            status=$(jq -er .status <<<"$result")
+            echo "Render status $status (check $attempt/90)"
+            case "$status" in
+              live) test "$(jq -er .commit.id <<<"$result")" = "$GITHUB_SHA"; exit 0 ;;
+              *failed|canceled|deactivated) exit 1 ;;
+            esac
+            sleep 10
+          done
+          exit 1

@@ -36,6 +36,8 @@ flowchart LR
 
 ## Run locally
 
+For hosting, see the [Render deployment guide](docs/render.md).
+
 Start Docker Desktop with Linux containers, or Docker Engine with Compose v2+. From the project root, run one command.
 
 ```sh

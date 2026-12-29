@@ -22,7 +22,9 @@ services:
       interval: 5s
   web:
     image: ahoum-dev
-    build: .
+    build:
+      context: .
+      target: development
     environment: &app_env
       DB_PASSWORD: ${DB_PASSWORD:-local-only}
       SECRET_KEY: ${SECRET_KEY:-local-only-secret-key-for-development-123456789}

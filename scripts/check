@@ -1,7 +1,10 @@
 set -eu
 python -m pip check
 python manage.py check
-ALLOWED_HOSTS=qa.example.test DB_PASSWORD=qa-placeholder SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(64))')" \
+ALLOWED_HOSTS=qa.example.test DATABASE_URL=postgresql://qa:dummy@db/qa REDIS_URL='' \
+    EMAIL_PROVIDER=brevo BREVO_API_KEY=placeholder DEFAULT_FROM_EMAIL=qa@example.test \
+    CRON_SECRET="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')" \
+    SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(64))')" \
     python manage.py shell --settings=config.settings.production -c 'from core.deployment import check_deployment; check_deployment()'
 python manage.py makemigrations --check --dry-run
 python manage.py spectacular --validate --fail-on-warn --file /tmp/events-schema.yaml
