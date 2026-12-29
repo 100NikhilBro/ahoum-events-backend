@@ -1,0 +1,6 @@
+{% autoescape off %}Thanks for enrolling in {{ event.title }}.
+
+Your enrollment was recorded an hour ago.
+Location: {{ event.location }}
+Scheduled start: {{ event.starts_at|date:"Y-m-d H:i" }} UTC
+{% endautoescape %}

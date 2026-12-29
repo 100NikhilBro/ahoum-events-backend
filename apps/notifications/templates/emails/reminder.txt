@@ -1,0 +1,7 @@
+{% autoescape off %}Your event starts soon.
+
+{{ event.title }}
+Start: {{ event.starts_at|date:"Y-m-d H:i" }} UTC
+Location: {{ event.location }}
+Language: {{ event.language }}
+{% endautoescape %}

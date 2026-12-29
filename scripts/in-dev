@@ -1,0 +1,5 @@
+set -eu
+if [ -f /.dockerenv ]; then
+  exec "$@"
+fi
+exec docker compose exec -T web "$@"

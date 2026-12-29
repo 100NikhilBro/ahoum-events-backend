@@ -1,0 +1,19 @@
+# Run in the development container against a disposable repository.
+set -eu
+root=$PWD
+sandbox=$(mktemp -d)
+trap 'rm -rf "$sandbox"' EXIT
+cp -R .husky scripts package.json commitlint.config.mjs "$sandbox"
+ln -s "$root/node_modules" "$sandbox/node_modules"
+cd "$sandbox"
+git init -q
+git config user.name "Local Test"
+git config user.email "qa@example.test"
+npm run prepare
+printf 'import os\n' > sample.py
+git add sample.py
+if git commit -qm 'test: invalid code'; then exit 1; fi
+printf 'value = 1\n' > sample.py
+git add sample.py
+if git commit -qm 'bad message'; then exit 1; fi
+git commit -qm 'test: valid sample'

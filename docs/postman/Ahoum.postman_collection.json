@@ -1,0 +1,1467 @@
+{
+  "info": {
+    "name": "Ahoum Events | Local walkthrough",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Select Ahoum Local and run all folders in order, one iteration. Requires Docker Compose and Mailpit. Creates two local test accounts and one event, deletes that event and revokes both refresh tokens. Use only with local test data. Expected errors are asserted."
+  },
+  "item": [
+    {
+      "name": "01 · Start a fresh run",
+      "item": [
+        {
+          "name": "Check readiness and initialize data",
+          "request": {
+            "method": "GET",
+            "description": "Check readiness and initialize data. Expected HTTP 200.",
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"],
+              "query": []
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.variables.replaceIn(\"{{$guid}}\");",
+                  "const set = (key, value) => pm.environment.set(key, value);",
+                  "set(\"runId\", id);",
+                  "set(\"password\", \"Local!\" + pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "for (const r of [\"host\", \"guest\"]) {",
+                  "  set(r+\"Email\", r+\"-\"+id+\"@example.test\");",
+                  "  for (const key of [\"Access\",\"Refresh\",\"Otp\"]) set(r+key, \"\");",
+                  "}",
+                  "set(\"eventId\", \"\");",
+                  "for (const [key,hours] of Object.entries({after:24,start:48,end:49,before:72})) {",
+                  "  set(key,new Date(Date.now()+hours*3600000).toISOString());",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Check readiness and initialize data (200)\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.status).to.eql(\"ok\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 · Facilitator access",
+      "item": [
+        {
+          "name": "Register Facilitator",
+          "request": {
+            "method": "POST",
+            "description": "Register Facilitator. Expected HTTP 201.",
+            "url": {
+              "raw": "{{baseUrl}}/auth/signup",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "signup"],
+              "query": []
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{hostEmail}}\",\n  \"password\": \"{{password}}\",\n  \"role\": \"Facilitator\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Register Facilitator (201)\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const data = pm.response.json();",
+                  "  ",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Block login before verification",
+          "request": {
+            "method": "POST",
+            "description": "Block login before verification. Expected HTTP 403.",
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"],
+              "query": []
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{hostEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Block login before verification (403)\", function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data).to.have.keys(\"detail\", \"code\");",
+                  "  pm.expect(data.code).to.eql(\"email_unverified\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Enforce resend cooldown",
+          "request": {
+            "method": "POST",
+            "description": "Enforce resend cooldown. Expected HTTP 429.",
+            "url": {
+              "raw": "{{baseUrl}}/auth/resend-otp",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "resend-otp"],
+              "query": []
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{hostEmail}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Enforce resend cooldown (429)\", function () {",
+                  "  pm.response.to.have.status(429);",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data).to.have.keys(\"detail\", \"code\");",
+                  "  pm.expect(data.code).to.eql(\"throttled\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read Facilitator OTP from Mailpit",
+          "request": {
+            "method": "GET",
+            "description": "Read Facilitator OTP from Mailpit. Expected HTTP 200.",
+            "url": {
+              "raw": "{{mailpit}}/api/v1/search?query=to:{{hostEmail}}",
+              "host": ["{{mailpit}}"],
+              "path": ["api", "v1", "search"],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "to:{{hostEmail}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Read Facilitator OTP from Mailpit (200)\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json();",
+                  "  const msg = data.messages.find(m => m.To.some(t => t.Address === pm.environment.get(\"hostEmail\")));",
+                  "  pm.expect(msg).to.exist;",
+                  "  const otp = msg.Snippet.match(/\\b[0-9]{6}\\b/);",
+                  "  pm.expect(otp).to.exist;",
+                  "  pm.environment.set(\"hostOtp\", otp[0]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify Facilitator",
+          "request": {
+            "method": "POST",
+            "description": "Verify Facilitator. Expected HTTP 200.",
+            "url": {
+              "raw": "{{baseUrl}}/auth/verify-email",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "verify-email"],
+              "query": []
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{hostEmail}}\",\n  \"otp\": \"{{hostOtp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Verify Facilitator (200)\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json();",
+                  "  pm.environment.set(\"hostOtp\",\"\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log in as Facilitator",
+          "request": {
+            "method": "POST",
+            "description": "Log in as Facilitator. Expected HTTP 200.",
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"],
+              "query": []
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{hostEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Log in as Facilitator (200)\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.access).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(data.refresh).to.be.a(\"string\").and.not.empty;",
+                  "  pm.environment.set(\"hostAccess\", data.access);",
+                  "  pm.environment.set(\"hostRefresh\", data.refresh);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rotate Facilitator tokens",
+          "request": {
+            "method": "POST",
+            "description": "Rotate Facilitator tokens. Expected HTTP 200.",
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "refresh"],
+              "query": []
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh\": \"{{hostRefresh}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Rotate Facilitator tokens (200)\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.refresh).not.to.eql(pm.environment.get(\"hostRefresh\"));",
+                  "  pm.expect(data.access).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(data.refresh).to.be.a(\"string\").and.not.empty;",
+                  "  pm.environment.set(\"hostAccess\", data.access);",
+                  "  pm.environment.set(\"hostRefresh\", data.refresh);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirm Facilitator profile",
+          "request": {
+            "method": "GET",
+            "description": "Confirm Facilitator profile. Expected HTTP 200.",
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "me"],
+              "query": []
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hostAccess}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Confirm Facilitator profile (200)\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.role).to.eql(\"Facilitator\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 · Seeker access",
+      "item": [
+        {
+          "name": "Register Seeker",
+          "request": {
+            "method": "POST",
+            "description": "Register Seeker. Expected HTTP 201.",
+            "url": {
+              "raw": "{{baseUrl}}/auth/signup",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "signup"],
+              "query": []
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{guestEmail}}\",\n  \"password\": \"{{password}}\",\n  \"role\": \"Seeker\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Register Seeker (201)\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const data = pm.response.json();",
+                  "  ",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read Seeker OTP from Mailpit",
+          "request": {
+            "method": "GET",
+            "description": "Read Seeker OTP from Mailpit. Expected HTTP 200.",
+            "url": {
+              "raw": "{{mailpit}}/api/v1/search?query=to:{{guestEmail}}",
+              "host": ["{{mailpit}}"],
+              "path": ["api", "v1", "search"],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "to:{{guestEmail}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Read Seeker OTP from Mailpit (200)\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json();",
+                  "  const msg = data.messages.find(m => m.To.some(t => t.Address === pm.environment.get(\"guestEmail\")));",
+                  "  pm.expect(msg).to.exist;",
+                  "  const otp = msg.Snippet.match(/\\b[0-9]{6}\\b/);",
+                  "  pm.expect(otp).to.exist;",
+                  "  pm.environment.set(\"guestOtp\", otp[0]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify Seeker",
+          "request": {
+            "method": "POST",
+            "description": "Verify Seeker. Expected HTTP 200.",
+            "url": {
+              "raw": "{{baseUrl}}/auth/verify-email",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "verify-email"],
+              "query": []
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{guestEmail}}\",\n  \"otp\": \"{{guestOtp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Verify Seeker (200)\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json();",
+                  "  pm.environment.set(\"guestOtp\",\"\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log in as Seeker",
+          "request": {
+            "method": "POST",
+            "description": "Log in as Seeker. Expected HTTP 200.",
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"],
+              "query": []
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{guestEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Log in as Seeker (200)\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.access).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(data.refresh).to.be.a(\"string\").and.not.empty;",
+                  "  pm.environment.set(\"guestAccess\", data.access);",
+                  "  pm.environment.set(\"guestRefresh\", data.refresh);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rotate Seeker tokens",
+          "request": {
+            "method": "POST",
+            "description": "Rotate Seeker tokens. Expected HTTP 200.",
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "refresh"],
+              "query": []
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh\": \"{{guestRefresh}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Rotate Seeker tokens (200)\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.refresh).not.to.eql(pm.environment.get(\"guestRefresh\"));",
+                  "  pm.expect(data.access).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(data.refresh).to.be.a(\"string\").and.not.empty;",
+                  "  pm.environment.set(\"guestAccess\", data.access);",
+                  "  pm.environment.set(\"guestRefresh\", data.refresh);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirm Seeker profile",
+          "request": {
+            "method": "GET",
+            "description": "Confirm Seeker profile. Expected HTTP 200.",
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "me"],
+              "query": []
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guestAccess}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Confirm Seeker profile (200)\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.role).to.eql(\"Seeker\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 · Publish and discover",
+      "item": [
+        {
+          "name": "Create event",
+          "request": {
+            "method": "POST",
+            "description": "Create event. Expected HTTP 201.",
+            "url": {
+              "raw": "{{baseUrl}}/events",
+              "host": ["{{baseUrl}}"],
+              "path": ["events"],
+              "query": []
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hostAccess}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Yoga {{runId}}\",\n  \"description\": \"Guided morning practice\",\n  \"location\": \"Delhi\",\n  \"language\": \"Hindi\",\n  \"starts_at\": \"{{start}}\",\n  \"ends_at\": \"{{end}}\",\n  \"capacity\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Create event (201)\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.id).to.be.a(\"number\"); pm.environment.set(\"eventId\", String(data.id));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Replace event",
+          "request": {
+            "method": "PUT",
+            "description": "Replace event. Expected HTTP 200.",
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["events", "{{eventId}}"],
+              "query": []
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hostAccess}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Yoga {{runId}}\",\n  \"description\": \"Outdoor practice\",\n  \"location\": \"Delhi\",\n  \"language\": \"Hindi\",\n  \"starts_at\": \"{{start}}\",\n  \"ends_at\": \"{{end}}\",\n  \"capacity\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Replace event (200)\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.description).to.eql(\"Outdoor practice\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Set a single seat",
+          "request": {
+            "method": "PATCH",
+            "description": "Set a single seat. Expected HTTP 200.",
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["events", "{{eventId}}"],
+              "query": []
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hostAccess}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"capacity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Set a single seat (200)\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.capacity).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject Seeker edit",
+          "request": {
+            "method": "PATCH",
+            "description": "Reject Seeker edit. Expected HTTP 403.",
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["events", "{{eventId}}"],
+              "query": []
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guestAccess}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"capacity\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Reject Seeker edit (403)\", function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data).to.have.keys(\"detail\", \"code\");",
+                  "  pm.expect(data.code).to.eql(\"permission_denied\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search by location, language, keyword and dates",
+          "request": {
+            "method": "GET",
+            "description": "Search by location, language, keyword and dates. Expected HTTP 200.",
+            "url": {
+              "raw": "{{baseUrl}}/events?location=Delhi&language=Hindi&q={{runId}}&starts_after={{after}}&starts_before={{before}}&ordering=upcoming&page=1&page_size=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["events"],
+              "query": [
+                {
+                  "key": "location",
+                  "value": "Delhi"
+                },
+                {
+                  "key": "language",
+                  "value": "Hindi"
+                },
+                {
+                  "key": "q",
+                  "value": "{{runId}}"
+                },
+                {
+                  "key": "starts_after",
+                  "value": "{{after}}"
+                },
+                {
+                  "key": "starts_before",
+                  "value": "{{before}}"
+                },
+                {
+                  "key": "ordering",
+                  "value": "upcoming"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "page_size",
+                  "value": "10"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guestAccess}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Search by location, language, keyword and dates (200)\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data).to.have.keys(\"count\",\"next\",\"previous\",\"results\"); pm.expect(data.results.map(x=>x.id)).to.include(Number(pm.environment.get(\"eventId\")));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read event",
+          "request": {
+            "method": "GET",
+            "description": "Read event. Expected HTTP 200.",
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["events", "{{eventId}}"],
+              "query": []
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guestAccess}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Read event (200)\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.id).to.eql(Number(pm.environment.get(\"eventId\")));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 · Book, inspect dashboards and cancel",
+      "item": [
+        {
+          "name": "Enroll",
+          "request": {
+            "method": "POST",
+            "description": "Enroll. Expected HTTP 201.",
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/enroll",
+              "host": ["{{baseUrl}}"],
+              "path": ["events", "{{eventId}}", "enroll"],
+              "query": []
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guestAccess}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Enroll (201)\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.status).to.eql(\"enrolled\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject duplicate booking",
+          "request": {
+            "method": "POST",
+            "description": "Reject duplicate booking. Expected HTTP 409.",
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/enroll",
+              "host": ["{{baseUrl}}"],
+              "path": ["events", "{{eventId}}", "enroll"],
+              "query": []
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guestAccess}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Reject duplicate booking (409)\", function () {",
+                  "  pm.response.to.have.status(409);",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data).to.have.keys(\"detail\", \"code\");",
+                  "  pm.expect(data.code).to.eql(\"already_enrolled\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Check upcoming bookings",
+          "request": {
+            "method": "GET",
+            "description": "Check upcoming bookings. Expected HTTP 200.",
+            "url": {
+              "raw": "{{baseUrl}}/enrollments/upcoming",
+              "host": ["{{baseUrl}}"],
+              "path": ["enrollments", "upcoming"],
+              "query": []
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guestAccess}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Check upcoming bookings (200)\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data).to.have.keys(\"count\",\"next\",\"previous\",\"results\"); pm.expect(data.results[0].event.id).to.eql(Number(pm.environment.get(\"eventId\")));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Check past bookings",
+          "request": {
+            "method": "GET",
+            "description": "Check past bookings. Expected HTTP 200.",
+            "url": {
+              "raw": "{{baseUrl}}/enrollments/past",
+              "host": ["{{baseUrl}}"],
+              "path": ["enrollments", "past"],
+              "query": []
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guestAccess}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Check past bookings (200)\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data).to.have.keys(\"count\",\"next\",\"previous\",\"results\"); pm.expect(data.count).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Check full event",
+          "request": {
+            "method": "GET",
+            "description": "Check full event. Expected HTTP 200.",
+            "url": {
+              "raw": "{{baseUrl}}/events/mine",
+              "host": ["{{baseUrl}}"],
+              "path": ["events", "mine"],
+              "query": []
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hostAccess}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Check full event (200)\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data).to.have.keys(\"count\",\"next\",\"previous\",\"results\"); pm.expect(data.results.find(x=>x.id===Number(pm.environment.get(\"eventId\")))).to.include({total_enrollments:1,available_seats:0});",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel own enrollment",
+          "request": {
+            "method": "POST",
+            "description": "Cancel own enrollment. Expected HTTP 200.",
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}/cancel-enrollment",
+              "host": ["{{baseUrl}}"],
+              "path": ["events", "{{eventId}}", "cancel-enrollment"],
+              "query": []
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guestAccess}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Cancel own enrollment (200)\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.status).to.eql(\"canceled\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Check seat released",
+          "request": {
+            "method": "GET",
+            "description": "Check seat released. Expected HTTP 200.",
+            "url": {
+              "raw": "{{baseUrl}}/events/mine",
+              "host": ["{{baseUrl}}"],
+              "path": ["events", "mine"],
+              "query": []
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hostAccess}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Check seat released (200)\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data).to.have.keys(\"count\",\"next\",\"previous\",\"results\"); pm.expect(data.results.find(x=>x.id===Number(pm.environment.get(\"eventId\")))).to.include({total_enrollments:0,available_seats:1});",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 · Clean up",
+      "item": [
+        {
+          "name": "Delete the event created in this run",
+          "request": {
+            "method": "DELETE",
+            "description": "Delete the event created in this run. Expected HTTP 204.",
+            "url": {
+              "raw": "{{baseUrl}}/events/{{eventId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["events", "{{eventId}}"],
+              "query": []
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hostAccess}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Delete the event created in this run (204)\", function () {",
+                  "  pm.response.to.have.status(204);",
+                  "  pm.environment.set(\"eventId\",\"\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log out guest",
+          "request": {
+            "method": "POST",
+            "description": "Log out guest. Expected HTTP 204.",
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "logout"],
+              "query": []
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guestAccess}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh\": \"{{guestRefresh}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Log out guest (204)\", function () {",
+                  "  pm.response.to.have.status(204);",
+                  "  pm.environment.set(\"guestAccess\",\"\"); pm.environment.set(\"guestRefresh\",\"\"); pm.environment.set(\"password\",\"\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log out host",
+          "request": {
+            "method": "POST",
+            "description": "Log out host. Expected HTTP 204.",
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "logout"],
+              "query": []
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{hostAccess}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh\": \"{{hostRefresh}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Log out host (204)\", function () {",
+                  "  pm.response.to.have.status(204);",
+                  "  pm.environment.set(\"hostAccess\",\"\"); pm.environment.set(\"hostRefresh\",\"\"); pm.environment.set(\"password\",\"\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

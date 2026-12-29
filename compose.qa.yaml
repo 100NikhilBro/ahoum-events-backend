@@ -1,0 +1,13 @@
+services:
+  web:
+    image: ahoum-qa10:local
+    ports: !reset []
+    volumes: !reset []
+  worker:
+    image: ahoum-qa10:local
+    volumes: !reset []
+  beat:
+    image: ahoum-qa10:local
+    volumes: !reset []
+  mailpit:
+    ports: !reset []

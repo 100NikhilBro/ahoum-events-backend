@@ -1,0 +1,12 @@
+Django~=5.2.0
+djangorestframework~=3.16
+djangorestframework-simplejwt~=5.5
+psycopg[binary]~=3.2
+celery[redis]~=5.5
+django-filter
+drf-spectacular
+gunicorn
+pytest-django
+pytest-cov
+factory-boy
+ruff

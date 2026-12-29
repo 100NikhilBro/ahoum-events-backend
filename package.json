@@ -1,0 +1,25 @@
+{
+  "name": "ahoum-events",
+  "private": true,
+  "scripts": {
+    "prepare": "husky",
+    "lint": "eslint . && prettier --check ."
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^20.5.3",
+    "@commitlint/config-conventional": "^20.5.3",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "husky": "^9",
+    "lint-staged": "^16",
+    "prettier": "^3"
+  },
+  "lint-staged": {
+    "*.py": [
+      "ruff check",
+      "ruff format --check"
+    ],
+    "*.mjs": "eslint",
+    "*.{mjs,json,yml,yaml,md}": "prettier --check"
+  }
+}
