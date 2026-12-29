@@ -2,7 +2,7 @@
 
 [README](../README.md) · [Design notes](reference.md) · [Postman](postman/README.md)
 
-Reviewed against the supplied Ahoum Backend Task, pages 1–2. Page 3 contains no additional requirements. All eight core sections and the response conventions are covered locally. The public deployment bonus is deferred.
+Reviewed against the supplied Ahoum Backend Task, pages 1–2. Page 3 contains no additional requirements. All eight core sections and the response conventions are covered locally. The public demo is deployed on Render.
 
 | PDF requirement                       | Implementation and verification                                                                                                                                                                                                                                                                            |
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -20,7 +20,7 @@ Reviewed against the supplied Ahoum Backend Task, pages 1–2. Page 3 contains n
 | Responses                             | [Infrastructure tests](../tests/test_infrastructure.py) verify count, next, previous and results plus the detail and code error contract.                                                                                                                                                                  |
 | Bonus 1–2. Docker and scheduled mail  | [Compose](../compose.yaml) runs Django, PostgreSQL, Redis, Mailpit, Celery worker and Beat.                                                                                                                                                                                                                |
 | Bonus 3–4. Timed notifications        | [Notification tests](../tests/test_notifications.py) cover follow-ups one hour after enrollment and reminders one hour before start, retries, cancellations and duplicate jobs. Late signups skip reminders whose cutoff has passed.                                                                       |
-| Bonus 5. Public URL                   | Pending deployment approval and live checks. Local links are development addresses.                                                                                                                                                                                                                        |
+| Bonus 5. Public URL                   | [Base URL](https://ahoum-events-backend.onrender.com) · [Swagger](https://ahoum-events-backend.onrender.com/docs) · [Health](https://ahoum-events-backend.onrender.com/health). [GitHub deployment](https://github.com/100NikhilBro/ahoum-events-backend/actions/runs/52593933010) passed for `a754400`.   |
 
 ## Data relationships
 
@@ -36,4 +36,11 @@ erDiagram
 
 ## Reproduce the audit
 
-Run the [local checks](../README.md#run-locally) and the [Postman walkthrough](postman/README.md). The [cross-role workflow](../tests/test_workflows.py) also tests seat contention, cancellation, rebooking, scheduled messages and token revocation. Automated mail tests use local infrastructure. Review the final domain's HTTPS settings and verify external delivery during deployment.
+| Check           | Evidence                                                                                                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Local workflow  | 31 Postman assertions across both roles, including email verification through Mailpit.                                                                                   |
+| Public contract | All 19 method and path pairs in the live OpenAPI schema match the local collection.                                                                                      |
+| Live smoke test | [Read-only collection](postman/Live.postman_collection.json) checks health, Swagger, schema, two protected endpoints and the error contract.                             |
+| Scheduled mail  | The deployed dispatch endpoint returned `{"ready":true}` with an authenticated no-send probe. A successful probe does not confirm scheduled execution or inbox delivery. |
+
+Run the [local checks](../README.md#run-locally) and the [Postman walkthrough](postman/README.md). The [cross-role workflow](../tests/test_workflows.py) also tests seat contention, cancellation, rebooking, scheduled messages and token revocation. Automated mail tests use local infrastructure. Live checks cover HTTPS readiness, documentation, schema and anonymous access controls. Confirm QStash delivery history and Brevo inbox delivery separately.

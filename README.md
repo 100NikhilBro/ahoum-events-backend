@@ -2,7 +2,15 @@
 
 A Django REST API for organizing events and booking seats. **Facilitators** manage their events and track availability. **Seekers** search, enroll, cancel and review their bookings.
 
-[Run locally](#run-locally) · [Postman](#postman) · [Swagger UI](http://localhost:8000/docs) · [API reference](docs/reference.md) · [Assignment audit](docs/audit.md)
+[Run locally](#run-locally) · [Postman](#postman) · [Live Swagger UI](https://ahoum-events-backend.onrender.com/docs) · [API reference](docs/reference.md) · [Assignment audit](docs/audit.md)
+
+| Public demo  | URL                                                                                    |
+| ------------ | -------------------------------------------------------------------------------------- |
+| Base URL     | [https://ahoum-events-backend.onrender.com](https://ahoum-events-backend.onrender.com) |
+| Readiness    | [Health](https://ahoum-events-backend.onrender.com/health)                             |
+| API contract | [OpenAPI JSON](https://ahoum-events-backend.onrender.com/schema?format=json)           |
+
+Start with **Live Swagger UI**. Allow time for a cold start. Use an inbox you control for verification. The demo sends real email.
 
 ## System design
 
@@ -11,8 +19,9 @@ flowchart LR
     Client[Swagger UI or API client] -->|HTTP| API[Django REST API]
     API -->|Users, events and bookings| DB[(PostgreSQL)]
     API -->|Rate limits| Redis[(Redis)]
-    API -->|Verification codes| Mail[Mailpit]
-    Beat[Celery Beat] -->|Every 30 seconds| Redis
+    API -->|Verification codes| Mail[Mailpit locally or Brevo on Render]
+    Q[QStash on Render] -->|Every 5 minutes| API
+    Beat[Local Celery Beat] -->|Every 30 seconds| Redis
     Redis -->|Queued tasks| Worker[Celery worker]
     Worker -->|Check bookings and record delivery| DB
     Worker -->|Follow-ups and reminders| Mail
@@ -20,10 +29,10 @@ flowchart LR
 
 ### Booking flow
 
-1. **Verify** · Sign up with an email, password and role. Enter the six-digit code from Mailpit, then log in for a JWT.
+1. **Verify** · Sign up with an email, password and role. Enter the six-digit code from Mailpit locally or your inbox on Render, then log in for a JWT.
 2. **Publish** · A Facilitator creates an event with a future start time and optional capacity.
 3. **Book** · A Seeker finds the event and enrolls. PostgreSQL locks the event while checking seats. Cancellation releases a seat.
-4. **Track** · Each user sees their own dashboard. Celery schedules a follow-up one hour after enrollment and a reminder one hour before the event for eligible bookings.
+4. **Track** · Each user sees their own dashboard. The scheduler checks for a follow-up one hour after enrollment and a reminder one hour before the event for eligible bookings.
 
 ## Tech stack
 
@@ -33,6 +42,10 @@ flowchart LR
 | Data and background jobs | PostgreSQL 17, Redis 7, Celery, Celery Beat                                       |
 | Local development        | Docker Compose, Mailpit, [VS Code Dev Container](.devcontainer/devcontainer.json) |
 | Quality checks           | pytest, coverage, Ruff, ESLint, Prettier, Husky                                   |
+
+## Deployment
+
+[GitHub Actions](https://github.com/100NikhilBro/ahoum-events-backend/actions/workflows/ci.yml) checks pushes and pull requests. A manual run on main can deploy the tested commit after checks pass. Render runs Gunicorn with Prisma Postgres, Upstash Redis and Brevo.
 
 ## Run locally
 
@@ -62,8 +75,12 @@ In Swagger, call `POST /auth/login` and paste the returned `access` token into *
 
 ## Postman
 
+**Live demo** · Import the [read-only checks](docs/postman/Live.postman_collection.json) and [Render environment](docs/postman/Render.postman_environment.json). Run **Ahoum Live** to check availability and access controls without creating accounts.
+
+**Local walkthrough**
+
 Import the [collection](docs/postman/Ahoum.postman_collection.json) and [environment](docs/postman/Local.postman_environment.json) in Postman Desktop. Select **Ahoum Local** and run all folders once in order, without delays. The collection reads verification codes from Mailpit, manages both JWTs and checks expected errors. It deletes its event and logs out both users. Two disposable accounts and their local emails remain. [Runner instructions and examples](docs/postman/README.md)
 
 ## Design decisions
 
-Django's default User stores credentials. A profile adds role and unique email, while the server generates the internal username. Locking each event prevents overbooking but serializes writes for that event. Synchronous OTP delivery lets signup roll back on mail failure. Celery handles scheduled mail separately, with up to 30 seconds between scans. [Trade-offs and retry behavior](docs/reference.md#scheduled-email)
+Django's default User stores credentials. A profile adds role and unique email, while the server generates the internal username. Locking each event prevents overbooking but serializes writes for that event. Synchronous OTP delivery lets signup roll back on mail failure. Local Celery scans every 30 seconds. On Render, QStash calls a protected endpoint every five minutes. Delivery can lag the target time by a scan interval or longer during retries or cold starts. [Trade-offs and retry behavior](docs/reference.md#scheduled-email)

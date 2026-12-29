@@ -2,6 +2,12 @@
 
 [Project setup](../../README.md#run-locally) · [Collection](Ahoum.postman_collection.json) · [Environment](Local.postman_environment.json)
 
+## Live checks
+
+Import [Ahoum Live](Live.postman_collection.json) and [Render](Render.postman_environment.json). Select **Ahoum Render** and run the read-only collection. For a manual account test, use [Swagger](https://ahoum-events-backend.onrender.com/docs) with your own email, verify the six-digit code and log in. Keep tokens private.
+
+## Local checks
+
 1. Start the Docker stack. Check [readiness](http://127.0.0.1:8000/health) and [Mailpit](http://127.0.0.1:8025).
 2. Import both JSON files in Postman Desktop. Choose **Ahoum Local** and open **Run collection**.
 3. Run all six folders in sequence, one iteration, zero delay. Leave variable persistence off. Each run creates new local addresses and a random password. No real inbox or API key is needed.

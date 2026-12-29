@@ -182,3 +182,9 @@ def test_production_settings(hosts):
         assert result.returncode == 0
     else:
         assert b"ImproperlyConfigured" in result.stderr
+
+
+def test_root_opens_docs_without_forwarding_query(client):
+    response = client.get("/?next=https://example.org")
+    assert response.status_code == 302
+    assert response.url == "/docs"

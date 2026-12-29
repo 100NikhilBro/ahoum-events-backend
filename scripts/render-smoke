@@ -18,6 +18,7 @@ def check(path, method="GET", token="", expected=200):
 
 assert os.getuid() != 0
 assert json.loads(check("/health")) == {"status":"ok"}
+check("/", expected=302)
 check("/docs")
 check("/auth/me", expected=401)
 path="/internal/notifications/dispatch"
@@ -28,3 +29,4 @@ assert json.loads(probe.getresponse().read())=={"ready":True}
 probe.close()
 assert json.loads(check(path,"POST","Bearer "+os.environ["CRON_SECRET"]))["processed"] == {"follow_up":0,"reminder":0}
 PY
+if stack logs api | grep -F 'Control server error'; then exit 1; fi

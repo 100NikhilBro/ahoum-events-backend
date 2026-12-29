@@ -1,0 +1,116 @@
+{
+  "info": {
+    "name": "Ahoum Live",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "health",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected response\", function () { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql(\"ok\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "docs",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/docs"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected response\", function () { pm.response.to.have.status(200);  });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "schema?format=json",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/schema?format=json"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected response\", function () { pm.response.to.have.status(200); pm.expect(pm.response.json().paths).to.have.property(\"/auth/signup\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "auth/me",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/auth/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected response\", function () { pm.response.to.have.status(401);  });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "events",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/events"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected response\", function () { pm.response.to.have.status(401);  });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "missing",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/missing"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected response\", function () { pm.response.to.have.status(404); pm.expect(pm.response.json()).to.include.keys(\"detail\", \"code\"); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

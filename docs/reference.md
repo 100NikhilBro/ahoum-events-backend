@@ -123,4 +123,4 @@ API views require Bearer JWT authentication by default. Readiness and documentat
 
 Pages contain `count`, `next`, `previous` and `results`. Use `page` and `page_size` (default 20, maximum 100). Errors contain `detail` and `code`. Validation returns the first field error.
 
-Django management commands use development settings. Pytest selects testing settings. The production settings are groundwork for deployment and require explicit hosts and credentials.
+Local Django management commands use development settings. Pytest selects testing settings. Render uses [production settings](render.md) with explicit hosts and credentials. See the [live API](https://ahoum-events-backend.onrender.com/docs).
