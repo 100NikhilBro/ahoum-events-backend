@@ -23,7 +23,9 @@ Production fixes DEBUG to false. Never paste secret values into Git or commit po
 
 Push to main, wait for the Checks test job to pass for that exact commit and confirm main has not advanced. Create the Render service manually. Confirm /health, /docs, real signup and verification. Creating the service starts the first deployment. Keep Auto-Deploy off.
 
-For subsequent releases, set RENDER_API_KEY and RENDER_SERVICE_ID as GitHub production environment secrets. From Actions select Checks, Run workflow, main and the deploy checkbox. The deployment job requires successful tests and checks that the tested SHA is still main before requesting that exact commit. A push alone never deploys.
+Set RENDER_API_KEY and RENDER_SERVICE_ID as GitHub production environment secrets before enabling releases. Keep Render Auto-Deploy off. Each push to main triggers GitHub Actions. After the test job passes, the deployment job verifies that the tested commit is still the tip of main, deploys that commit and checks the live SHA. The read-only Postman collection then tests the public API. A failed live check marks the workflow failed without rolling back the release.
+
+For a manual redeploy, open Actions → Checks → Run workflow, choose main and select the deploy checkbox. Leave it unchecked for a test-only run.
 
 ## Scheduled messages
 

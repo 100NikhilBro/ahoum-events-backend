@@ -28,12 +28,15 @@ jobs:
         run: docker compose down
   deploy:
     needs: test
-    if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main' && needs.test.result == 'success'
+    if: github.ref == 'refs/heads/main' && needs.test.result == 'success' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy))
     runs-on: ubuntu-latest
     environment: production
     concurrency: render-production
     timeout-minutes: 20
     steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - name: Deploy only the tested SHA and wait for Render
         env:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
@@ -74,3 +77,5 @@ jobs:
             sleep 10
           done
           exit 1
+      - name: Verify live API and access controls
+        run: npx --yes newman@6 run docs/postman/Live.postman_collection.json -e docs/postman/Render.postman_environment.json --timeout-request 90000 --bail failure
